@@ -1,846 +1,120 @@
-# 🤖 AI Code Review Platform
+# Code Review Studio
 
-<p align="center">
+[![React](https://img.shields.io/badge/React-19-61dafb?logo=react)](https://react.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-Express-339933?logo=node.js)](https://nodejs.org/)
+[![No paid API](https://img.shields.io/badge/API%20cost-%240-6d5dfc)](#how-reviewing-works)
+[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-![React](https://img.shields.io/badge/React-19-blue?logo=react)
-![Node.js](https://img.shields.io/badge/Node.js-Express-green?logo=node.js)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-success?logo=mongodb)
-![Ollama](https://img.shields.io/badge/AI-Ollama-black)
-![License](https://img.shields.io/badge/License-MIT-yellow)
+Code Review Studio is a full-stack code review app that works locally and on ordinary cloud hosting without a local model server, provider account, API key, or usage credits. It uses a deterministic static-analysis engine in the Express backend, so the deployed review button remains available on the free Render plan.
 
-</p>
+## Features
 
----
+- Review JavaScript, TypeScript, Python, Java, C, and C++
+- Balanced, strict, and security-focused rule profiles
+- Security, performance, readability, maintainability, and best-practice scores
+- Drag-and-drop or file-picker code upload
+- Import a public file directly from a GitHub file URL
+- Apply conservative mechanical fixes to the editor
+- Browser-local profile, review history, and saved reviews
+- Export reviews as JSON for teammates or as PDF reports
+- Responsive dark and light interface
+- Optional MongoDB-backed authentication API
+- Docker, Kubernetes, and GitHub Actions configuration
 
-# 📖 Overview
+## How reviewing works
 
-AI Code Review Platform is an intelligent web application that helps developers improve the quality of their code by generating AI-powered code reviews.
+The backend runs a built-in rule engine. It detects common patterns such as hard-coded credentials, unsafe dynamic execution, SQL string interpolation, unbounded C/C++ operations, unsafe Python shell execution, loose JavaScript equality, async-loop mistakes, and maintainability issues.
 
-Instead of manually reviewing every line of code, users can simply paste their source code into the editor and receive a structured review containing suggestions, improvements, detected issues, best practices, readability feedback, and an overall quality assessment.
+Reviewing is free because no source code is sent to an external model. The trade-off is that results are deterministic rule-based analysis, not generative-AI reasoning. This is intentional: a cloud-hosted generative model always needs someone to pay for compute once any promotional quota ends.
 
-The project uses **React.js** for the frontend, **Node.js + Express.js** for the backend, **MongoDB** for user management, and **Ollama (Llama 3.2)** as the local Large Language Model (LLM) to generate code reviews.
-
-This project demonstrates full-stack web development, REST APIs, authentication, AI integration, responsive UI design, and software engineering best practices.
-
----
-
-# ✨ Features
-
-### 🤖 AI Code Review
-
-- AI-generated code review
-- Detects code smells
-- Suggests improvements
-- Reviews readability
-- Reviews maintainability
-- Reviews performance
-- Reviews coding standards
-- Gives quality score
-
----
-
-### 💻 Smart Code Editor
-
-- Paste source code
-- Supports multiple programming languages
-- Clean editing interface
-- Fast review generation
-
----
-
-### 📄 PDF Report
-
-- Download AI review as PDF
-- Share review easily
-- Clean formatting
-
----
-
-### 👤 Authentication
-
-- User Registration
-- User Login
-- JWT Authentication
-- Secure password hashing using bcrypt
-
----
-
-### 🎨 Modern UI
-
-- Responsive Design
-- Clean Interface
-- Dark Theme
-- Professional Layout
-- Markdown formatted AI responses
-
----
-
-# 🛠 Tech Stack
-
-## Frontend
-
-- React.js
-- Vite
-- Tailwind CSS
-- Axios
-- React Markdown
-- PrismJS
-- jsPDF
-
----
-
-## Backend
-
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-- JWT Authentication
-- bcrypt
-
----
-
-## AI
-
-- Ollama
-- Llama 3.2
-- Local LLM Inference
-
----
-
-# 📂 Folder Structure
+## Project structure
 
 ```text
-AI-Code-Review
-│
-├── backend
-│   ├── src
-│   │
-│   ├── controllers
-│   ├── middleware
-│   ├── models
-│   ├── routes
-│   ├── services
-│   ├── app.js
-│   └── server.js
-│
-├── frontend
-│   ├── src
-│   ├── assets
-│   ├── public
-│   ├── components
-│   └── App.jsx
-│
-├── README.md
-└── .gitignore
+AI-Code-Review/
+├── .github/workflows/ci.yml
+├── codeReview/
+│   ├── backend/
+│   ├── frontend/
+│   └── Dockerfile
+├── k8s/deployment.yaml
+├── docker-compose.yml
+└── render.yaml
 ```
 
----
+## Run locally
 
-# ⚙️ System Architecture
-
-```text
-                 User
-                   │
-                   ▼
-          React Frontend (Vite)
-                   │
-           Axios HTTP Requests
-                   │
-                   ▼
-          Express.js Backend API
-                   │
-             AI Controller
-                   │
-                   ▼
-        Ollama (Llama 3.2 Model)
-                   │
-                   ▼
-         AI Generated Review
-                   │
-                   ▼
-        Markdown Response to User
-```
-
----
-
-# 🚀 Getting Started
-
-Clone the repository
-
-```bash
-git clone https://github.com/rachit1807/AI-Code-Review.git
-
-cd AI-Code-Review
-```
-
-# 🌐 Deploy on Render
-
-The repository includes a Render Blueprint that builds the Vite frontend and serves it from the Express backend as one web service. Create a Blueprint in Render from this repository and Render will ask for the service settings declared in `render.yaml`.
-
-The Blueprint uses Render's free web service plan. Render may spin the service down after 15 minutes without traffic; the first request afterward can take about a minute to wake it up.
-
-Add these values in Render's secret environment variable form:
-
-- `MONGODB_URI`: a MongoDB Atlas connection string. Configure Atlas network access so the Render service can reach the cluster.
-- `OLLAMA_BASE_URL`: the base URL of a hosted Ollama-compatible API (for example, `https://ollama.com`).
-- `OLLAMA_API_KEY`: the provider API key, if required.
-- `OLLAMA_MODEL`: a model name supported by that endpoint.
-
-Render generates `JWT_SECRET` automatically. Keep provider keys and database credentials in Render's environment settings; do not commit them to this repository. The local defaults still support running the app with Ollama on `localhost:11434`.
-# 🖥️ Installation Guide
-
-## 1️⃣ Clone the Repository
+Requirements: Node.js 22+ and npm.
 
 ```bash
 git clone https://github.com/rachit1807/AI-Code-Review.git
 cd AI-Code-Review
+npm ci --prefix codeReview/backend
+npm ci --prefix codeReview/frontend
+npm run build --prefix codeReview/frontend
+npm start --prefix codeReview/backend
 ```
 
----
+Open `http://localhost:3000`.
 
-## 2️⃣ Install Frontend Dependencies
-
-```bash
-cd frontend
-npm install
-```
-
----
-
-## 3️⃣ Install Backend Dependencies
-
-Open another terminal.
-
-```bash
-cd backend
-npm install
-```
-
----
-
-# 🔑 Environment Variables
-
-Create a `.env` file inside the **backend** directory.
+The review features need no environment variables. The optional authentication API requires:
 
 ```env
-PORT=3000
-
-MONGODB_URI=YOUR_MONGODB_CONNECTION_STRING
-
-JWT_SECRET=YOUR_SECRET_KEY
+MONGODB_URI=mongodb+srv://...
+JWT_SECRET=replace-with-a-long-random-value
 ```
 
-> **Note:** Replace the values above with your own MongoDB connection string and JWT secret.
+If `MONGODB_URI` is omitted or the database is unavailable, the app starts normally and code review still works; only account storage is disabled.
 
----
+## Deploy on Render
 
-# 🤖 Install Ollama
+The included [`render.yaml`](render.yaml) builds the React frontend and serves it through the Express service.
 
-Download Ollama from
+1. Create or update a Render Blueprint from this repository.
+2. Allow Render to deploy the `ai-code-review` web service.
+3. Optionally set `MONGODB_URI` for registration and login. Render creates `JWT_SECRET` automatically.
 
-https://ollama.com/download
+No model endpoint or model API key is needed. Free Render services can sleep while idle, so the first request after inactivity may take longer.
 
-After installation, verify it is installed:
+## Docker
 
 ```bash
-ollama --version
+docker compose up --build
 ```
 
----
+Then open `http://localhost:3000`.
 
-# 📥 Download Llama 3.2 Model
+## API
 
-```bash
-ollama pull llama3.2
-```
-
-You can verify available models:
-
-```bash
-ollama list
-```
-
-Expected output:
-
-```text
-NAME
-llama3.2:latest
-```
-
----
-
-# ▶️ Running the Project
-
-Open **three terminals**.
-
-## Terminal 1
-
-Start Ollama.
-
-```bash
-ollama serve
-```
-
----
-
-## Terminal 2
-
-Run Backend.
-
-```bash
-cd backend
-
-npm start
-```
-
-Expected Output
-
-```text
-Server running on port 3000
-MongoDB Connected
-```
-
----
-
-## Terminal 3
-
-Run Frontend.
-
-```bash
-cd frontend
-
-npm run dev
-```
-
-Open your browser:
-
-```
-http://localhost:5173
-```
-
----
-
-# 💡 How to Use
-
-### Step 1
-
-Register a new account.
-
----
-
-### Step 2
-
-Login using your credentials.
-
----
-
-### Step 3
-
-Paste your source code inside the editor.
-
----
-
-### Step 4
-
-Click **Review Code**.
-
----
-
-### Step 5
-
-The backend sends your code to Ollama.
-
----
-
-### Step 6
-
-Llama 3.2 analyzes your code and generates a structured review.
-
----
-
-### Step 7
-
-The review is displayed in Markdown format with suggestions and quality feedback.
-
----
-
-### Step 8
-
-Download the review as a PDF if needed.
-
----
-
-# 🔄 Project Workflow
-
-```text
-User
- │
- ▼
-Login / Register
- │
- ▼
-React Frontend
- │
- ▼
-Axios Request
- │
- ▼
-Express Backend
- │
- ▼
-AI Controller
- │
- ▼
-Ollama API
- │
- ▼
-Llama 3.2
- │
- ▼
-AI Review Generated
- │
- ▼
-Markdown Response
- │
- ▼
-Displayed in Browser
-```
-
----
-
-# 🌐 API Endpoints
-
-## Authentication
-
-### Register
-
-```http
-POST /auth/register
-```
-
-Body
+`POST /ai/get-review`
 
 ```json
 {
-  "name": "John",
-  "email": "john@example.com",
-  "password": "12345678"
+  "code": "const value = input == 1;",
+  "language": "javascript",
+  "mode": "standard"
 }
 ```
 
----
+Modes are `standard`, `strict`, and `security`. The response contains scores, structured findings, safely improved code, and a Markdown report.
 
-### Login
+`GET /health` returns the service state and active review-engine type.
 
-```http
-POST /auth/login
-```
+## CI/CD and Kubernetes
 
-Body
+GitHub Actions installs both applications and builds the production frontend for every push and pull request. The Kubernetes manifest in [`k8s/deployment.yaml`](k8s/deployment.yaml) is ready for a container registry image; replace its example image name if your registry differs.
 
-```json
-{
-  "email": "john@example.com",
-  "password": "12345678"
-}
-```
+## Roadmap
 
----
+These require additional infrastructure and are not presented as finished features:
 
-## AI Review
+- Whole-repository GitHub analysis
+- Real-time team workspaces
+- Email verification and password reset delivery
+- Administrative role management
+- Optional cloud generative-model integrations
 
-```http
-POST /ai/get-review
-```
+The current profile, history, saved-review, and sharing tools use browser storage so they remain free and do not require a database.
 
-Body
+## License
 
-```json
-{
-  "code": "console.log('Hello World');"
-}
-```
-
-Returns an AI-generated code review in Markdown format.
-
-# ⭐ Key Features
-
-## 🤖 AI-Powered Code Review
-
-The application analyzes the submitted source code using **Ollama (Llama 3.2)** and generates a detailed review that includes:
-
-- Code quality analysis
-- Best practices
-- Performance suggestions
-- Readability improvements
-- Security recommendations
-- Maintainability feedback
-- Bug detection
-- Optimization suggestions
-
----
-
-## 🔐 Authentication System
-
-The application includes a secure authentication system.
-
-Features include:
-
-- User Registration
-- User Login
-- Password Hashing using bcrypt
-- JWT Authentication
-- MongoDB User Storage
-
----
-
-## 📄 PDF Report Generation
-
-Users can download the AI-generated review as a professional PDF report.
-
-The generated report includes:
-
-- Original code
-- AI Review
-- Suggestions
-- Code Quality Feedback
-
----
-
-## 🎨 Responsive User Interface
-
-Designed with modern UI principles.
-
-Supports:
-
-- Desktop
-- Laptop
-- Tablet
-- Mobile Devices
-
----
-
-## ⚡ Fast Performance
-
-- React + Vite
-- Express Backend
-- Lightweight REST APIs
-- Fast AI Response
-- Optimized Rendering
-
----
-
-# 🧠 Challenges Faced
-
-During development, several challenges were encountered and solved.
-
-### AI Integration
-
-Integrating a local Large Language Model (LLM) with the backend while maintaining efficient communication.
-
----
-
-### Markdown Rendering
-
-Displaying AI-generated markdown responses with proper formatting and syntax highlighting.
-
----
-
-### PDF Generation
-
-Generating clean and readable PDF reports from AI-generated markdown.
-
----
-
-### Authentication
-
-Implementing secure authentication using JWT and password hashing with bcrypt.
-
----
-
-### Backend Architecture
-
-Designing a modular backend with separate controllers, routes, services, and middleware for better scalability and maintainability.
-
----
-
-# 🚀 Future Enhancements
-
-The following features can be added in future versions:
-
-- Multi-language code support
-- GitHub Repository Integration
-- Drag & Drop File Upload
-- AI-generated Fixed Code
-- Code History
-- Team Collaboration
-- User Profiles
-- Saved Reviews
-- Multiple AI Models
-- Docker Support
-- Deployment using Kubernetes
-- CI/CD Pipeline
-- Email Verification
-- Password Reset
-- Role-Based Authentication
-- Cloud-hosted AI Models
-
----
-
-# 🧪 Testing
-
-The backend APIs were tested using **Postman**.
-
-Verified Endpoints:
-
-- User Registration
-- User Login
-- AI Code Review API
-
-The frontend was tested locally using the Vite development server.
-
----
-
-# 📈 Performance
-
-The project focuses on:
-
-- Fast UI Rendering
-- Low API Response Time
-- Modular Backend
-- Efficient State Management
-- Reusable Components
-
----
-
-# 🔒 Security
-
-Security practices implemented include:
-
-- JWT Authentication
-- Password Hashing (bcrypt)
-- Environment Variables
-- Secure API Design
-- Input Validation
-
----
-
-# 🤝 Contributing
-
-Contributions are always welcome.
-
-To contribute:
-
-1. Fork the repository.
-2. Create a new branch.
-
-```bash
-git checkout -b feature-name
-```
-
-3. Commit your changes.
-
-```bash
-git commit -m "Add new feature"
-```
-
-4. Push to GitHub.
-
-```bash
-git push origin feature-name
-```
-
-5. Open a Pull Request.
-
----
-
-# 📚 Learning Outcomes
-
-This project helped in understanding:
-
-- React.js
-- Express.js
-- REST APIs
-- MongoDB
-- JWT Authentication
-- Ollama
-- LLM Integration
-- API Design
-- Full Stack Development
-- Project Structure
-- Git & GitHub
-- Deployment Concepts
-
----
-# 📜 License
-
-This project is licensed under the **MIT License**.
-
-You are free to use, modify, and distribute this project for educational and personal purposes.
-
-See the LICENSE file for more details.
-
----
-
-# 👨‍💻 Author
-
-## Rachit Tripathi
-
-B.Tech Information Technology Student
-
-Passionate about Full Stack Development, Artificial Intelligence, Machine Learning, and Software Engineering.
-
----
-
-## 📬 Connect With Me
-
-### GitHub
-
-https://github.com/rachit1807
-
-### LinkedIn
-
-https://linkedin.com/in/rachittripathi2509
-
----
-
-# 🏆 Project Highlights
-
-✔ AI-powered Code Review
-
-✔ React + Vite Frontend
-
-✔ Node.js + Express Backend
-
-✔ MongoDB Database
-
-✔ JWT Authentication
-
-✔ Ollama Integration
-
-✔ Llama 3.2 Local LLM
-
-✔ PDF Report Generation
-
-✔ Responsive User Interface
-
-✔ REST API Architecture
-
-✔ Clean Modular Project Structure
-
-✔ Git & GitHub Version Control
-
----
-
-# 📊 Repository Statistics
-
-| Category | Details |
-|----------|---------|
-| Project Type | Full Stack Web Application |
-| Frontend | React.js + Vite |
-| Backend | Node.js + Express |
-| Database | MongoDB |
-| Authentication | JWT |
-| AI Engine | Ollama (Llama 3.2) |
-| API Type | REST API |
-| Language | JavaScript |
-| Version Control | Git & GitHub |
-
----
-
-# 🙏 Acknowledgements
-
-Special thanks to the open-source community and the developers behind the technologies that made this project possible.
-
-- React Team
-- Vite Team
-- Node.js
-- Express.js
-- MongoDB
-- Ollama
-- Meta (Llama Models)
-- Tailwind CSS
-- Axios
-- React Markdown
-- PrismJS
-
----
-
-# ⭐ If You Like This Project
-
-If you found this project useful or interesting, please consider giving it a ⭐ on GitHub.
-
-Your support motivates me to build more open-source projects.
-
----
-
-# 💡 Note
-
-This project uses **Ollama** with the **Llama 3.2** model for local AI inference.
-
-To use the AI-powered code review feature, ensure that:
-
-1. Ollama is installed.
-2. The Llama 3.2 model is downloaded.
-3. Ollama is running before starting the backend.
-
-Start Ollama:
-
-```bash
-ollama serve
-```
-
-Verify the model:
-
-```bash
-ollama list
-```
-
-Run the backend:
-
-```bash
-cd backend
-npm start
-```
-
-Run the frontend:
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open the application:
-
-```text
-http://localhost:5173
-```
-
----
-
-# 🚀 Future Vision
-
-The long-term vision of this project is to evolve into an intelligent developer assistant capable of:
-
-- AI-powered bug detection
-- Automatic code fixing
-- Pull Request review
-- GitHub integration
-- Team collaboration
-- Multi-model AI support
-- Cloud deployment
-- CI/CD integration
-- Docker containerization
-- Code history and analytics
-- Enterprise-ready architecture
-
----
-
-<p align="center">
-
-Made with ❤️ by **Rachit Tripathi**
-
-⭐ Thank you for visiting this repository! ⭐
-
-</p>
+MIT

@@ -5,15 +5,14 @@ const app = require("./src/app");
 
 const PORT = process.env.PORT || 3000;
 
-mongoose
-  .connect(process.env.MONGODB_URI)
-  .then(() => {
-    console.log("✅ MongoDB Connected");
-  })
-  .catch((err) => {
-    console.error("❌ MongoDB Connection Failed; starting the app without account storage");
-    console.error(err.message);
-  });
+if (process.env.MONGODB_URI) {
+  mongoose
+    .connect(process.env.MONGODB_URI)
+    .then(() => console.log("✅ MongoDB connected"))
+    .catch((err) => console.error(`⚠️ MongoDB unavailable; account storage is disabled: ${err.message}`));
+} else {
+  console.log("ℹ️ MONGODB_URI is not set; review features remain fully available without accounts.");
+}
 
 // Keep the app and its health endpoint available even if MongoDB is unreachable.
 // Code review itself does not use MongoDB; only registration and login do.

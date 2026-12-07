@@ -1,413 +1,231 @@
-import { useState, useEffect } from "react";
-import axios from "axios";
-
+import { useEffect, useMemo, useState } from "react";
+import Editor from "react-simple-code-editor";
+import Markdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import Prism from "prismjs";
 import "prismjs/themes/prism.css";
 import "prismjs/components/prism-javascript";
-
+import "prismjs/components/prism-typescript";
+import "prismjs/components/prism-python";
+import "prismjs/components/prism-java";
+import "prismjs/components/prism-c";
+import "prismjs/components/prism-cpp";
 import "./App.css";
-import "./prism-override.css";
-
-import Editor from "react-simple-code-editor";
-
-import Markdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-
 import { useTheme } from "./context/ThemeContext";
 
-import jsPDF from "jspdf";
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const HISTORY_KEY = "code-review-history-v2";
+const PROFILE_KEY = "code-review-profile";
+const MAX_FILE_SIZE = 250_000;
+
+const EXTENSIONS = {
+  js: "javascript", jsx: "javascript", ts: "typescript", tsx: "typescript",
+  py: "python", java: "java", c: "c", h: "c", cpp: "cpp", cc: "cpp", hpp: "cpp",
+};
+
+const LANGUAGES = [
+  ["javascript", "JavaScript"], ["typescript", "TypeScript"], ["python", "Python"],
+  ["java", "Java"], ["c", "C"], ["cpp", "C++"],
+];
+
+const EMPTY_SCORES = {
+  overall: 0, readability: 0, performance: 0, security: 0, maintainability: 0, bestPractices: 0,
+};
+
+function readStoredJson(key, fallback) {
+  try {
+    const value = JSON.parse(localStorage.getItem(key));
+    return value ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function languageForName(name = "") {
+  return EXTENSIONS[name.split(".").pop().toLowerCase()] || "javascript";
+}
+
+function githubRawUrl(value) {
+  const url = new URL(value);
+  if (url.hostname === "raw.githubusercontent.com") return url.toString();
+  if (url.hostname !== "github.com") throw new Error("Use a github.com public file URL.");
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length < 5 || parts[2] !== "blob") {
+    throw new Error("Open a file on GitHub and copy its URL (it must contain /blob/). ");
+  }
+  const [owner, repo, , branch, ...path] = parts;
+  return `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path.join("/")}`;
+}
 
 function App() {
   const { dark, toggleTheme } = useTheme();
+  const [code, setCode] = useState(`function greet(name) {
+  console.log("Hello " + name);
+}
 
-  // ==========================
-  // States
-  // ==========================
-
-  const [code, setCode] = useState(`function hello() {
-  console.log("Hello World");
-}`);
-
+greet("Rachit");`);
   const [language, setLanguage] = useState("javascript");
-
-  const [review, setReview] = useState("");
-
+  const [mode, setMode] = useState("standard");
+  const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const [githubUrl, setGithubUrl] = useState("");
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState(() => readStoredJson(HISTORY_KEY, []));
+  const [profile, setProfile] = useState(() => readStoredJson(PROFILE_KEY, { name: "Developer" }));
 
-  const [scores, setScores] = useState({
-    overall: 0,
-    readability: 0,
-    performance: 0,
-    security: 0,
-    maintainability: 0,
-    bestPractices: 0,
-  });
+  const grammar = useMemo(() => Prism.languages[language] || Prism.languages.javascript, [language]);
 
-  // ==========================
-  // Upload Code File
-  // ==========================
+  useEffect(() => localStorage.setItem(HISTORY_KEY, JSON.stringify(history)), [history]);
+  useEffect(() => localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)), [profile]);
 
-  function handleFileUpload(e) {
-    const file = e.target.files[0];
-
+  async function loadFile(file) {
     if (!file) return;
-
-    const reader = new FileReader();
-
-    reader.onload = (event) => {
-      const content = event.target.result;
-
-      setCode(content);
-
-      const extension = file.name.split(".").pop().toLowerCase();
-
-      switch (extension) {
-        case "js":
-          setLanguage("javascript");
-          break;
-
-        case "ts":
-          setLanguage("typescript");
-          break;
-
-        case "py":
-          setLanguage("python");
-          break;
-
-        case "java":
-          setLanguage("java");
-          break;
-
-        case "cpp":
-        case "cc":
-        case "c":
-          setLanguage("cpp");
-          break;
-
-        default:
-          setLanguage("javascript");
-      }
-    };
-
-    reader.readAsText(file);
+    if (file.size > MAX_FILE_SIZE) return setError("Files must be smaller than 250 KB.");
+    setCode(await file.text());
+    setLanguage(languageForName(file.name));
+    setResult(null);
+    setError("");
   }
-    // ==========================
-  // AI Review
-  // ==========================
+
+  async function importGithubFile() {
+    try {
+      setError("");
+      const rawUrl = githubRawUrl(githubUrl.trim());
+      const response = await fetch(rawUrl);
+      if (!response.ok) throw new Error("GitHub file could not be downloaded. It must be public.");
+      const content = await response.text();
+      if (content.length > MAX_FILE_SIZE) throw new Error("GitHub file must be smaller than 250 KB.");
+      setCode(content);
+      setLanguage(languageForName(new URL(rawUrl).pathname));
+      setResult(null);
+    } catch (importError) {
+      setError(importError.message || "Unable to import the GitHub file.");
+    }
+  }
 
   async function reviewCode() {
-    if (!code.trim()) {
-      alert("Please enter or upload some code.");
-      return;
-    }
-
+    if (!code.trim()) return setError("Paste, drop, or import some code before starting a review.");
+    setLoading(true);
+    setError("");
     try {
-      setLoading(true);
-      setReview("");
-
-      const response = await axios.post(
-        `${import.meta.env.VITE_API_URL || ""}/ai/get-review`,
-        {
-          code,
-        }
-      );
-
-      const text = response.data;
-
-      console.log("========== AI RESPONSE ==========");
-      console.log(text);
-      console.log("================================");
-
-      let values = {};
-      let reviewText = text;
-
-      const scoreRegex =
-        /SCORES_START([\s\S]*?)SCORES_END/;
-
-      const scoreMatch = text.match(scoreRegex);
-
-      if (scoreMatch) {
-        scoreMatch[1]
-          .trim()
-          .split("\n")
-          .forEach((line) => {
-            const [key, value] = line.split(":");
-
-            if (key && value) {
-              values[key.trim()] = Number(value.trim());
-            }
-          });
-
-        reviewText = text.replace(scoreRegex, "").trim();
-      } else {
-        const jsonMatch = text.match(/\{[\s\S]*?\}/);
-
-        if (jsonMatch) {
-          try {
-            values = JSON.parse(jsonMatch[0]);
-
-            reviewText = text
-              .replace(jsonMatch[0], "")
-              .trim();
-          } catch {
-            console.log("Score JSON not valid");
-          }
-        }
-      }
-
-      setScores({
-        overall: values["Overall"] || 0,
-        readability: values["Readability"] || 0,
-        performance: values["Performance"] || 0,
-        security: values["Security"] || 0,
-        maintainability: values["Maintainability"] || 0,
-        bestPractices: values["Best Practices"] || 0,
+      const response = await fetch(`${API_BASE}/ai/get-review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, language, mode }),
       });
-
-      setReview(reviewText);
-    } catch (error) {
-      console.error(error);
-
-      setReview(
-        "❌ Unable to review code.\n\nPlease make sure backend and Ollama are running."
-      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || "The review service returned an error.");
+      setResult(payload);
+      const item = {
+        id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+        createdAt: new Date().toISOString(),
+        name: `${payload.language} review`, code, result: payload, saved: false,
+      };
+      setHistory((items) => [item, ...items].slice(0, 40));
+    } catch (reviewError) {
+      setError(reviewError.message || "Unable to review code.");
     } finally {
       setLoading(false);
     }
   }
-    // ==========================
-  // Download PDF Report
-  // ==========================
 
-  function downloadReport() {
-    const pdf = new jsPDF();
-
-    pdf.setFontSize(18);
-    pdf.text("AI Code Review Report", 20, 20);
-
-    pdf.setFontSize(12);
-
-    pdf.text(`Overall: ${scores.overall}/10`, 20, 40);
-    pdf.text(`Readability: ${scores.readability}/10`, 20, 50);
-    pdf.text(`Performance: ${scores.performance}/10`, 20, 60);
-    pdf.text(`Security: ${scores.security}/10`, 20, 70);
-    pdf.text(`Maintainability: ${scores.maintainability}/10`, 20, 80);
-    pdf.text(`Best Practices: ${scores.bestPractices}/10`, 20, 90);
-
-    const reviewLines = pdf.splitTextToSize(review || "No Review", 170);
-
-    pdf.text(reviewLines, 20, 110);
-
-    pdf.save("AI-Code-Review.pdf");
+  function openHistoryItem(item) {
+    setCode(item.code);
+    setLanguage(item.result.language || "javascript");
+    setMode(item.result.mode || "standard");
+    setResult(item.result);
+    setError("");
+    setHistoryOpen(false);
   }
 
-  // ==========================
-  // Highlight Code
-  // ==========================
+  function toggleSaved(id) {
+    setHistory((items) => items.map((item) => item.id === id ? { ...item, saved: !item.saved } : item));
+  }
 
-  useEffect(() => {
-    Prism.highlightAll();
-  }, [code]);
+  async function downloadPdf() {
+    if (!result) return;
+    const { default: jsPDF } = await import("jspdf");
+    const pdf = new jsPDF();
+    pdf.setFontSize(18);
+    pdf.text("Code Review Report", 18, 18);
+    pdf.setFontSize(11);
+    const summary = [
+      `Language: ${result.language}`, `Mode: ${result.mode}`, `Overall: ${result.scores.overall}/100`,
+      `Readability: ${result.scores.readability}/10`, `Performance: ${result.scores.performance}/10`,
+      `Security: ${result.scores.security}/10`, `Maintainability: ${result.scores.maintainability}/10`,
+      `Best practices: ${result.scores.bestPractices}/10`, "", result.review.replace(/[#*`]/g, ""),
+    ].join("\n");
+    pdf.text(pdf.splitTextToSize(summary, 175), 18, 30);
+    pdf.save("code-review-report.pdf");
+  }
+
+  function exportReview() {
+    if (!result) return;
+    const blob = new Blob([JSON.stringify({ code, result }, null, 2)], { type: "application/json" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "code-review.json";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  const scores = result?.scores || EMPTY_SCORES;
+
   return (
-  <main
-    className={`h-screen flex transition-colors duration-500 ${
-      dark ? "bg-zinc-950 text-white" : "bg-white text-black"
-    }`}
-  >
-    {/* Left Panel */}
+    <main className={`app-shell ${dark ? "theme-dark" : "theme-light"}`}>
+      <header className="topbar">
+        <div><p className="eyebrow">Free · Private · No API key</p><h1>Code Review Studio</h1></div>
+        <div className="topbar-actions">
+          <label className="profile-field"><span>Profile</span><input aria-label="Profile name" value={profile.name} maxLength={32} onChange={(event) => setProfile({ name: event.target.value })} /></label>
+          <button className="secondary-button" onClick={() => setHistoryOpen(true)}>History ({history.length})</button>
+          <button className="secondary-button" onClick={toggleTheme}>{dark ? "Light mode" : "Dark mode"}</button>
+        </div>
+      </header>
 
-    <div
-      className={`relative h-full w-1/2 transition-colors duration-500 ${
-        dark ? "bg-zinc-800" : "bg-gray-200"
-      }`}
-    >
-      <div
-        className={`h-full transition-colors duration-500 ${
-          dark ? "bg-zinc-900" : "bg-white"
-        }`}
-      >
-        <Editor
-          value={code}
-          onValueChange={setCode}
-          highlight={(code) =>
-            Prism.highlight(
-              code,
-              Prism.languages.javascript,
-              "javascript"
-            )
-          }
-          padding={15}
-          className="h-full outline-none"
-          placeholder="Paste your code here..."
-          style={{
-            fontFamily:
-              'Monaco, Menlo, "Ubuntu Mono", monospace',
-            fontSize: 16,
-            backgroundColor: dark ? "#18181b" : "#ffffff",
-            color: dark ? "#f8fafc" : "#111827",
-            lineHeight: 1.6,
-            minHeight: "100%",
-          }}
-        />
-      </div>
-
-      <input
-        id="fileUpload"
-        type="file"
-        accept=".js,.ts,.py,.java,.cpp,.c"
-        onChange={handleFileUpload}
-        className="hidden"
-      />
-
-      <button
-        onClick={() =>
-          document.getElementById("fileUpload").click()
-        }
-        className="absolute left-5 bottom-5 px-5 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white font-semibold transition"
-      >
-        📂 Upload Code
-      </button>
-
-      <button
-        onClick={reviewCode}
-        disabled={loading}
-        className="absolute right-5 bottom-5 px-6 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-gray-500 text-white font-semibold transition"
-      >
-        {loading ? "Reviewing..." : "Review"}
-      </button>
-    </div>
-          {/* Right Panel */}
-
-      <div
-        className={`w-1/2 overflow-auto transition-colors duration-500 ${
-          dark
-            ? "bg-zinc-950 text-white"
-            : "bg-gray-100 text-black"
-        }`}
-      >
-        {/* Header */}
-
-        <div className="flex justify-between items-center p-5 border-b border-zinc-700">
-          <h1 className="text-3xl font-bold">
-            🤖 AI Code Review
-          </h1>
-
-          <div className="flex gap-3">
-            {review && (
-              <button
-                onClick={downloadReport}
-                className="px-4 py-2 rounded-lg bg-green-600 hover:bg-green-700 text-white transition"
-              >
-                📄 Download PDF
-              </button>
-            )}
-
-            <button
-              onClick={toggleTheme}
-              className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition"
-            >
-              {dark ? "☀️ Light Mode" : "🌙 Dark Mode"}
-            </button>
+      <section className="workspace">
+        <div className="editor-panel">
+          <div className="panel-toolbar">
+            <label>Language<select value={language} onChange={(event) => setLanguage(event.target.value)}>{LANGUAGES.map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></label>
+            <label>Review mode<select value={mode} onChange={(event) => setMode(event.target.value)}><option value="standard">Balanced</option><option value="strict">Strict</option><option value="security">Security focus</option></select></label>
+          </div>
+          <div className="github-import">
+            <input aria-label="Public GitHub file URL" placeholder="Paste a public GitHub file URL" value={githubUrl} onChange={(event) => setGithubUrl(event.target.value)} />
+            <button className="secondary-button" onClick={importGithubFile} disabled={!githubUrl.trim()}>Import file</button>
+          </div>
+          <div className={`drop-editor ${dragging ? "is-dragging" : ""}`} onDragEnter={(event) => { event.preventDefault(); setDragging(true); }} onDragOver={(event) => event.preventDefault()} onDragLeave={(event) => { event.preventDefault(); setDragging(false); }} onDrop={(event) => { event.preventDefault(); setDragging(false); loadFile(event.dataTransfer.files[0]); }}>
+            {dragging && <div className="drop-message">Drop the code file here</div>}
+            <Editor value={code} onValueChange={setCode} highlight={(value) => Prism.highlight(value, grammar, language)} padding={18} textareaClassName="code-textarea" style={{ fontFamily: '"SFMono-Regular", Consolas, "Liberation Mono", monospace', fontSize: 15, lineHeight: 1.65, minHeight: "520px" }} />
+          </div>
+          <div className="editor-actions">
+            <label className="file-button">Upload or drop file<input type="file" accept=".js,.jsx,.ts,.tsx,.py,.java,.c,.h,.cpp,.cc,.hpp" onChange={(event) => loadFile(event.target.files[0])} /></label>
+            <button className="primary-button" onClick={reviewCode} disabled={loading}>{loading ? "Reviewing locally…" : "Review code"}</button>
           </div>
         </div>
 
-        <div className="p-5">
-          {loading ? (
-            <div className="space-y-5">
-              <h2 className="text-xl font-bold">
-                Reviewing your code...
-              </h2>
-
-              <div className="animate-pulse space-y-4">
-                <p>🔍 Analyzing code...</p>
-                <p>🔒 Checking security...</p>
-                <p>⚡ Checking performance...</p>
-                <p>🧹 Checking best practices...</p>
-                <p>📝 Generating improved code...</p>
-              </div>
+        <div className="result-panel">
+          <div className="result-heading"><div><p className="eyebrow">Built-in static analysis</p><h2>Review report</h2></div>{result && <div className="result-actions"><button className="secondary-button" onClick={exportReview}>Share JSON</button><button className="secondary-button" onClick={downloadPdf}>Download PDF</button></div>}</div>
+          {error && <div className="error-card">{error}</div>}
+          {loading && <div className="status-card">Running language, security, performance, and maintainability rules…</div>}
+          {!loading && !result && !error && <div className="empty-state"><span>✓</span><h3>Ready to review</h3><p>Your code stays inside this deployment. No external model or paid API is required.</p></div>}
+          {result && !loading && <>
+            <div className="score-grid">
+              <div className="score-card score-main"><span>Overall</span><strong>{scores.overall}</strong><small>/100</small></div>
+              {[["Readability", scores.readability], ["Performance", scores.performance], ["Security", scores.security], ["Maintainability", scores.maintainability], ["Best practices", scores.bestPractices]].map(([label, value]) => <div className="score-card" key={label}><span>{label}</span><strong>{value}</strong><small>/10</small></div>)}
             </div>
-          ) : review ? (
-            <>
-              {/* Dashboard */}
-
-              <div
-                className={`rounded-xl p-5 mb-6 transition-colors duration-500 ${
-                  dark
-                    ? "bg-zinc-800"
-                    : "bg-white shadow-lg"
-                }`}
-              >
-                <h2 className="text-xl font-bold mb-4">
-                  📊 Code Quality Dashboard
-                </h2>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div
-                    className={`rounded-lg p-4 ${
-                      dark
-                        ? "bg-zinc-700"
-                        : "bg-gray-200 border"
-                    }`}
-                  >
-                    <p className="text-gray-400">
-                      Overall Score
-                    </p>
-
-                    <h2 className="text-4xl font-bold text-green-500">
-                      {scores.overall}/100
-                    </h2>
-                  </div>
-
-                  {[
-                    ["📖 Readability", scores.readability],
-                    ["⚡ Performance", scores.performance],
-                    ["🔒 Security", scores.security],
-                    ["🛠 Maintainability", scores.maintainability],
-                    ["✅ Best Practices", scores.bestPractices],
-                  ].map(([title, value]) => (
-                    <div
-                      key={title}
-                      className={`rounded-lg p-4 ${
-                        dark
-                          ? "bg-zinc-700"
-                          : "bg-gray-200 border"
-                      }`}
-                    >
-                      <p>{title}</p>
-
-                      <h3 className="text-2xl font-bold">
-                        {value}/10
-                      </h3>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Review */}
-
-              <div
-                className={`markdown prose max-w-none ${
-                  dark
-                    ? "prose-invert text-white"
-                    : "text-gray-900"
-                }`}
-              >
-                <Markdown remarkPlugins={[remarkGfm]}>
-                  {review}
-                </Markdown>
-              </div>
-            </>
-          ) : (
-            <div className="flex justify-center items-center h-[80vh]">
-              <h2 className="text-gray-500 text-xl">
-                👈 Paste or Upload your code and click{" "}
-                <strong>Review</strong>
-              </h2>
-            </div>
-          )}
+            <div className="report-card markdown"><Markdown remarkPlugins={[remarkGfm]}>{result.review}</Markdown></div>
+            {result.improvedCode !== code && <button className="primary-button apply-button" onClick={() => setCode(result.improvedCode)}>Apply safe mechanical fixes to editor</button>}
+          </>}
         </div>
-      </div>
-          </main>
+      </section>
+
+      {historyOpen && <div className="modal-backdrop" onMouseDown={() => setHistoryOpen(false)}><aside className="history-drawer" onMouseDown={(event) => event.stopPropagation()}>
+        <div className="drawer-header"><div><p className="eyebrow">Stored in this browser</p><h2>Review history</h2></div><button className="icon-button" onClick={() => setHistoryOpen(false)}>×</button></div>
+        <div className="drawer-actions"><span>{profile.name || "Developer"}&apos;s saved workspace</span><button className="text-button" onClick={() => setHistory((items) => items.filter((item) => item.saved))}>Clear unsaved</button></div>
+        <div className="history-list">{history.length === 0 && <p className="muted">No reviews yet.</p>}{history.map((item) => <article className="history-item" key={item.id}><button className="history-open" onClick={() => openHistoryItem(item)}><strong>{item.name}</strong><span>{new Date(item.createdAt).toLocaleString()}</span><small>{item.result.scores.overall}/100 · {item.result.findings.length} findings</small></button><button className={`save-button ${item.saved ? "is-saved" : ""}`} onClick={() => toggleSaved(item.id)} aria-label={item.saved ? "Remove saved review" : "Save review"}>{item.saved ? "★" : "☆"}</button></article>)}</div>
+      </aside></div>}
+    </main>
   );
 }
 
