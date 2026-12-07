@@ -118,7 +118,14 @@ button:disabled { cursor: not-allowed; opacity: .45; }
 .markdown h2 { margin-top: 26px; font-size: 19px; }
 .markdown code { padding: 2px 5px; border-radius: 5px; background: var(--surface-2); }
 .markdown pre { overflow: auto; padding: 14px; border-radius: 10px; background: #0d0f14; }
-.markdown pre code { padding: 0; background: transparent; }
+.markdown pre code,
+.markdown pre code[class*="language-"] {
+  padding: 0;
+  color: #f4f7ff;
+  background: transparent;
+  text-shadow: none;
+  white-space: pre;
+}
 .apply-button { width: 100%; margin-top: 14px; }
 
 .modal-backdrop { position: fixed; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: #0009; }
