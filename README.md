@@ -114,7 +114,7 @@ The overall score is calculated from five weighted categories. Security receives
 ```mermaid
 xychart-beta
     title "Overall Score Weight by Category"
-    x-axis [Readability, Performance, Security, Maintainability, Best-Practices]
+    x-axis [Readability, Performance, Security, Maintainability, BestPractices]
     y-axis "Weight (%)" 0 --> 30
     bar [20, 15, 25, 20, 20]
 ```
@@ -322,12 +322,12 @@ The repository includes a Render Blueprint in [`render.yaml`](render.yaml). It i
 
 ```mermaid
 flowchart LR
-    GH[Push to GitHub main] --> CI[GitHub Actions Build]
-    GH --> RD[Render Auto-Deploy]
-    RD --> FB[Build React Frontend]
-    FB --> EB[Start Express Backend]
-    EB --> LIVE[Live Web Application]
-    LIVE --> HC[/health Readiness Check]
+    GH["Push to GitHub main"] --> CI["GitHub Actions build"]
+    GH --> RD["Render auto-deploy"]
+    RD --> FB["Build React frontend"]
+    FB --> EB["Start Express backend"]
+    EB --> LIVE["Live web application"]
+    LIVE --> HC["GET /health readiness check"]
 ```
 
 Live deployment: **https://ai-code-review-n5gt.onrender.com/**
